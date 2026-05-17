@@ -325,20 +325,20 @@ function default_parameters()
     ####-------------------####
     P0     =  3.100e15                 
     AO20   =  3.665e19                 
-    MO20   =  3.340e17                 
+    MO20   =  3.500e17                 
     CO20   =  4.956e16                 
-    DIC0   =  2.600e18                 
+    DIC0   =  2.720e18                 
     ORG0   =  12.500e20                
     CARB0  =  50.000e20                
-    S0     =  3.920e19                 
+    S0     =  3.970e19                 
     PYR0   =  1.800e20                 
     GYP0   =  2.000e20                 
     N0     =  4.350e16                 
     Mg0    =  7.196e19                 
-    Ca0    =  1.433e19                 
-    Na0    =  66.020e19                
+    Ca0    =  1.400e19                 
+    Na0    =  66.080e19                
     K0     =  1.488e19                 
-    Cl0    =  76.984e19                
+    Cl0    =  76.884e19                
     NaCl0  =  18.300e19                
     KCl0   =  2.000e18                 
     OSr0   =  1.200e17                 
@@ -368,17 +368,17 @@ function default_parameters()
     ####------------------------------####
     vpiston  =  1138.8                  
     K_0_CO2  =  38.50                 
-    K_0_O2   =  1.37                   
+    K_0_O2   =  1.25                   
 
     ####-----------------------------####
     ####  ocean carbonate chemistry  ####
     ####-----------------------------####
-    K_1 = 1.1500e-6                   
-    K_2 = 0.9000e-9                  
+    K_1 = 1.1480e-6                   
+    K_2 = 0.7413e-9                  
     K_W = 2.500e-14                  
     K_B = 1.921e-9                  
 
-    K_sp = 0.800e-6                  
+    K_sp = 0.700e-6                  
     Omega0 = 3.0                     
     Eta_carb = 1.7                   
 
@@ -395,7 +395,7 @@ function default_parameters()
     k_basw_CO2 = 2.5e12                                 
     k_carbw_CO2 = 8.0e12                                
 
-    k_ccdeg = 14.400e12                                                                  
+    k_ccdeg = 14.40e12                                                                  
     k_mcb_total = 18.46e12                                                                  
     mcb_total0 = 18.46e12                                                                   
 
@@ -469,21 +469,21 @@ function default_parameters()
     ####--------------------------------------####
     molf_Na_GRAN = 0.100                      
     molf_Na_BAS = 0.016                       
-    k_hyd_highT_Na = 0.98e12                  
-    k_rw_Na = 2.10e12                         
+    k_hyd_highT_Na = 1.08e12                  
+    k_rw_Na = 1.00e12                         
     k_NaClw = 1.00e12                         
     k_NaClb = 1.00e12                         
     k_Exb_Na = 5.00e12                        
     k_Exr_Na = 1.00e12                        
-    k_Exd_Na = 3.00e12                        
+    k_Exd_Na = 4.00e12                        
 
     ####-----------------------------------------####
     ####  Present-day potassium fluxes (mol/yr)  ####
     ####-----------------------------------------####
     molf_K_GRAN = 0.0490                         
     molf_K_BAS = 0.0040                          
-    k_rw_K = 0.6e12                                                                         
-    k_hyd_highT_K = 0.4e12                                                           
+    k_rw_K = 0.2e12                                                                         
+    k_hyd_highT_K = 0.8e12                                                           
     k_KClw = 0.05e12                                                                   
     k_KClb = 0.05e12                                                                 
     

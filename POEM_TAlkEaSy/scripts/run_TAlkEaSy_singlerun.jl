@@ -10,11 +10,11 @@ using CSV
 # -----------------------------------------------------------------------------
 # time span
 # -----------------------------------------------------------------------------
-whenstart = -800.0e6                 ####---- CO2 pulse test
-# whenstart = -1000.0e6                ####---- DEGASS pulse test
+# whenstart = -800.0e6                 ####---- CO2 pulse test
+whenstart = -1000.0e6                ####---- DEGASS pulse test
 
-whenend   = -490.0e6                 ####---- CO2 pulse test
-# whenend   = 0.0                      ####---- DEGASS pulse test
+# whenend   = -490.0e6                 ####---- CO2 pulse test
+whenend   = 0.0                      ####---- DEGASS pulse test
 
 # -----------------------------------------------------------------------------
 # forcings 
@@ -36,8 +36,8 @@ inputs = API_TAlkEaSy.build_TAlkEaSy_inputs(
 # -----------------------------------------------------------------------------
 # solver resolution
 # -----------------------------------------------------------------------------
-saveat = 1.0e4
-dtmax  = 1.0e4
+saveat = 1.0e7
+dtmax  = 1.0e7
 reltol = 1.0e-4
 abstol = 1.0e-4
 
@@ -76,11 +76,11 @@ plot_TAlkEaSy_singlerun(
     TAlkEaSy_run.state;
     pages = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13],
 
-    xlim  = (-501.0e6, -495.0e6),               ####---- CO2 pulse test
-    # xlim  = (-600.0e6, 0.0),                    ####---- DEGASS shift test 
+    # xlim  = (-501.0e6, -495.0e6),               ####---- CO2 pulse test
+    xlim  = (-600.0e6, 0.0),                    ####---- DEGASS shift test 
 
-    xticks = -501.0e6:1.0e6:-495.0e6,           ####---- CO2 pulse test
-    # xticks = -600.0e6:100.0e6:0.0,              ####---- DEGASS shift test
+    # xticks = -501.0e6:1.0e6:-495.0e6,           ####---- CO2 pulse test
+    xticks = -600.0e6:100.0e6:0.0,              ####---- DEGASS shift test
 
     use_time_myr = false,
     show = true,

@@ -27,6 +27,7 @@ function required_forcing_names()
         :PELAGIC,
         :CARB_EXPOSED_AREA,
         :CARB_FLOODED_AREA,
+        :CO2_pulse,
     ]
 
 end
@@ -48,12 +49,12 @@ function _forcing_files()
         :CARB_EXPOSED_AREA     =>    "CARBexposedAREA_TAlkEaSy_steady.xlsx",
         :CARB_FLOODED_AREA     =>    "CARBfloodedAREA_TAlkEaSy_steady.xlsx",
 
-        :DEGASS                =>    "DEGASS_TAlkEaSy_steady.xlsx",
-        # :CO2_pulse             =>    "CO2Pulse_TAlkEaSy_steady.xlsx",
+        # :DEGASS                =>    "DEGASS_TAlkEaSy_steady.xlsx",
+        :CO2_pulse             =>    "CO2Pulse_TAlkEaSy_steady.xlsx",
 
         #  pulse test 
-        :CO2_pulse             => "CO2Pulse_TAlkEaSy_pulse.xlsx",
-        # :DEGASS                => "DEGASS_TAlkEaSy_pulse.xlsx",
+        # :CO2_pulse             => "CO2Pulse_TAlkEaSy_pulse.xlsx",
+        :DEGASS                => "DEGASS_TAlkEaSy_pulse.xlsx",
 
     )
 

@@ -586,7 +586,7 @@ function _core_calculations(t::Real, u::AbstractVector{<:Real}, ctx::ModelContex
     # ---- Temperature  ----
     k_c      =    p.k_c
     k_l      =    p.k_l
-    GMST_K   =    273.15 + 15.0 + k_c * (log(CO2_norm)) + k_l * (time_myr / 570.0)    ####  (K)
+    GMST_K   =    273.15 + 15.0 + k_c * (log(CO2_norm)) + k_l * (time_myr / 570.0)   
     GMST_C   =    GMST_K - 273.15
 
     # ---- Vegetation / NPP ----
@@ -684,7 +684,7 @@ function _core_calculations(t::Real, u::AbstractVector{<:Real}, ctx::ModelContex
 
     # ---- Ocean anoxic fraction ----
     k_anox = 12.0      
-    k_u = 0.505    
+    k_u = 0.50    
     ANOX = 1.0 / (1.0 + exp(-k_anox * (k_u * newp_relative - pO2PAL)))
 
     # ---- Oxic fraction relative to initial oxic fraction (k_oxfrac) ----
@@ -808,7 +808,7 @@ function _core_calculations(t::Real, u::AbstractVector{<:Real}, ctx::ModelContex
 
     hyd_lowT_P = p.k_hyd_lowT_P * P_norm * ((9.0 + GMST_K - 273.15) / (9.0 + 288.15 - 273.15)) 
 
-    # ---- seafloor weathering (now assume seafloor weathering ≠ low-temperature hydrothermal) ----
+    # ---- seafloor weathering  ----
 
     sfwSimple_relative = exp(0.0608*(GMST_K - 288.15)) * DEGASS
 
