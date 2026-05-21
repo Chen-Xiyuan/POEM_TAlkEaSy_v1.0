@@ -712,8 +712,7 @@ function _core_calculations(t::Real, u::AbstractVector{<:Real}, ctx::ModelContex
     CNsea = 37.5
     mob_N = mob_C / CNsea
 
-    # CPsea: Van Cappellen & Ingall mixing (oxic vs anoxic endmembers)
-    CPsea_oxic   = p.CPsea0
+    CPsea_oxic = 250.0
     CPsea_anoxic = 4000.0
     CPsea = (CPsea_oxic * CPsea_anoxic) / ((1.0 - ANOX) * CPsea_anoxic + ANOX * CPsea_oxic)
 

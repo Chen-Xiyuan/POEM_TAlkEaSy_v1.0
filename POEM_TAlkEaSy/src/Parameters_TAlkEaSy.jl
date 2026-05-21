@@ -121,8 +121,6 @@ Base.@kwdef struct Pars
     k_hyd_highT_P::Float64
     k_hyd_lowT_P::Float64
 
-    ####  Marine organic matter C:P ratio (oxic endmember)  ####
-    CPsea0::Float64
 
     ####----------------------------------------####
     ####  Present-day nitrogen fluxes (mol/yr)  ####
@@ -434,7 +432,6 @@ function default_parameters()
     k_phosw = 4.25e10                             
     k_landfrac = 0.0588                           
     k_aq = 0.85                                   
-    CPsea0 = 250.0                                
 
     k_hyd_highT_P = 4.0e9                         
     k_hyd_lowT_P  = 6.0e9                         
@@ -725,7 +722,6 @@ function default_parameters()
         k_landfrac = k_landfrac,
         k_aq = k_aq,
 
-        CPsea0 = CPsea0,
 
         k_hyd_highT_P = k_hyd_highT_P,
         k_hyd_lowT_P = k_hyd_lowT_P,
