@@ -685,7 +685,7 @@ function _core_calculations(t::Real, u::AbstractVector{<:Real}, ctx::ModelContex
     # ---- Ocean anoxic fraction ----
     k_anox = 12.0      
     k_u = 0.50    
-    ANOX = 1.0 / (1.0 + exp(-k_anox * (k_u * newp_relative - pO2PAL)))
+    ANOX = 1.0 / (1.0 + exp(-k_anox * (k_u * newp_relative - (MO2_norm))))
 
     # ---- Oxic fraction relative to initial oxic fraction (k_oxfrac) ----
     OX_relative = (1.0 - ANOX) / p.k_oxfrac
