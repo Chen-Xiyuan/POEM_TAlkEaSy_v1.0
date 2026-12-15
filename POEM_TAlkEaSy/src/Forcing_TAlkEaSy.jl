@@ -1,4 +1,9 @@
 
+
+# =============================================================================
+# Forcing_TAlkEaSy.jl
+# =============================================================================
+
 module Forcing
 
 export required_forcing_names
@@ -14,6 +19,7 @@ end
 function required_forcing_names()
 
     return Symbol[
+
         :CPland_relative,
         :EVO,
         :W,
@@ -27,7 +33,9 @@ function required_forcing_names()
         :PELAGIC,
         :CARB_EXPOSED_AREA,
         :CARB_FLOODED_AREA,
+        :RUNOFF,
         :CO2_pulse,
+
     ]
 
 end
@@ -35,7 +43,7 @@ end
 function _forcing_files()
 
     return Dict{Symbol,String}(
-
+        
         :CPland_relative       =>    "CPland_TAlkEaSy_steady.xlsx",
         :EVO                   =>    "EVO_TAlkEaSy_steady.xlsx",
         :W                     =>    "W_TAlkEaSy_steady.xlsx",
@@ -46,15 +54,18 @@ function _forcing_files()
         :BA_EXPOSED_AREA       =>    "BAAREA_TAlkEaSy_steady.xlsx",
         :P_selective           =>    "Pselective_TAlkEaSy_steady.xlsx",
         :PELAGIC               =>    "Bforcing_TAlkEaSy_steady.xlsx",
-        :CARB_EXPOSED_AREA     =>    "CARBexposedAREA_TAlkEaSy_steady.xlsx",
-        :CARB_FLOODED_AREA     =>    "CARBfloodedAREA_TAlkEaSy_steady.xlsx",
+        :CARB_EXPOSED_AREA     =>    "CarbExposed_TAlkEaSy_steady.xlsx",
+        :CARB_FLOODED_AREA     =>    "CarbFlooded_TAlkEaSy_steady.xlsx",
+        :RUNOFF                =>    "RUNOFF_TAlkEaSy_steady.xlsx",
 
-        :DEGASS                =>    "DEGASS_TAlkEaSy_steady.xlsx",
-        :CO2_pulse             =>    "CO2Pulse_TAlkEaSy_steady.xlsx",
+        # :DEGASS                =>    "DEGASS_TAlkEaSy_steady.xlsx",
 
-        #  pulse test 
-        # :CO2_pulse             => "CO2Pulse_TAlkEaSy_pulse.xlsx",
-        # :DEGASS                => "DEGASS_TAlkEaSy_pulse.xlsx",
+        :CO2_pulse             =>    "CO2Pulse_TAlkEaSy_steady.xlsx",        
+
+        :DEGASS                =>    "DEGASS_TAlkEaSy_pulse.xlsx",          ##------    DEGASS increasing !
+
+        # :CO2_pulse            =>    "CO2Pulse_TAlkEaSy_pulse.xlsx",        ##------    CO2 pulse !
+
 
     )
 

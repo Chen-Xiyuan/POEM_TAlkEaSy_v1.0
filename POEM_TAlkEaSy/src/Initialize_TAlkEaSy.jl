@@ -1,4 +1,8 @@
 
+# =============================================================================
+# src/Initialize_TAlkEaSy.jl
+# =============================================================================
+
 module Initialize
 
 import POEMCore
@@ -26,10 +30,15 @@ function build_TAlkEaSy_inputs(;
     parameters = default_parameters()
 
     forcings = load_forcings(
+
         String(forcing_dir),
+
         forcing_files;
+
         required_names = required_forcing_names(),
+
         verbose = verbose,
+        
     )
 
     context = ModelContext(parameters, forcings)

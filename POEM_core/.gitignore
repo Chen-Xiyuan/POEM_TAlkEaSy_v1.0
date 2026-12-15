@@ -1,0 +1,11 @@
+.DS_Store
+*.jl.cov
+*.jl.*.cov
+*.ji
+*.tmp
+Manifest.toml
+/results/
+/outputs/
+/plots/
+/data/
+/forcings/

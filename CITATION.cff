@@ -1,11 +1,16 @@
 cff-version: 1.2.0
-title: "POEM-TAlkEaSy v1.0: source code and input files for the GMD model description paper"
 message: "If you use this software, please cite it using the metadata from this file."
 type: software
+title: "POEM-TAlkEaSy v1.1: source code and input files for Chen and Lenton model description paper"
 authors:
   - family-names: Chen
     given-names: Xiyuan
-version: "1.0.0"
-date-released: 2026-05-15
+    affiliation: "University of Exeter"
+    orcid: "https://orcid.org/0009-0007-6235-310X"
+  - family-names: Lenton
+    given-names: "Timothy M."
+    affiliation: "University of Exeter"
+    orcid: "https://orcid.org/0000-0002-6725-7498"
+version: "1.1.0"
 repository-code: "https://github.com/Chen-Xiyuan/POEM_TAlkEaSy_v1.0"
 license: MIT

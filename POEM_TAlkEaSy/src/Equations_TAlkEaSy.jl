@@ -23,9 +23,7 @@ struct ModelContext
 
 end
 
-# -----------------------------
-# forcings
-# -----------------------------
+
 function _forcings_at(t::Real, ctx::ModelContext)
 
     f = ctx.forcings
@@ -43,7 +41,9 @@ function _forcings_at(t::Real, ctx::ModelContext)
     CARB_FLOODED_AREA   =    forcing_value(f.CARB_FLOODED_AREA, t)
     P_selective         =    forcing_value(f.P_selective, t)
     PELAGIC             =    forcing_value(f.PELAGIC, t)
+    RUNOFF              =    forcing_value(f.RUNOFF, t)
     CO2_pulse           =    forcing_value(f.CO2_pulse, t)
+
 
     return (; 
 
@@ -56,12 +56,12 @@ function _forcings_at(t::Real, ctx::ModelContext)
         P_selective, 
         COAL,     
         PELAGIC,
+        RUNOFF,
+        CO2_pulse,
         GRAN_EXPOSED_AREA, 
         BA_EXPOSED_AREA,
         CARB_EXPOSED_AREA, 
         CARB_FLOODED_AREA,
-
-        CO2_pulse,
 
     )
 
@@ -71,6 +71,7 @@ const REGISTERED_OUTPUTS = make_registered_variables([
 
         :time,
         :time_myr,
+
         :DEGASS,
         :UPLIFT,
         :EVO,
@@ -80,13 +81,13 @@ const REGISTERED_OUTPUTS = make_registered_variables([
         :PG,
         :P_selective,
         :COAL,
+        :RUNOFF,
+        :CO2_pulse,
+        :ORG_EXPOSED_AREA,
         :GRAN_EXPOSED_AREA,
         :BA_EXPOSED_AREA,
         :CARB_EXPOSED_AREA,
         :CARB_FLOODED_AREA,
-
-        :CO2_pulse,
-        :delta_13_CO2_pulse,
 
         :P,
         :AO2,
@@ -207,17 +208,37 @@ const REGISTERED_OUTPUTS = make_registered_variables([
         :DIC_conc_molm3,
         :B_conc_molm3,
         :MgCa_ratio,
+        :TAlkDIC_ratio,
         :TAlk_constraint,
 
         :pH,
         :Omega,
 
         :CO2atm,
+        :CO2ppm,
         :pCO2PAL,
         :pO2PAL,
         :AO2atm,
+        :AO2pct,
         :GMST_K,
         :GMST_C,
+        :SST_K,
+        :SST_C,
+        :DST_K,
+        :DST_C,
+        :T_hyd_lowT_K,
+        :T_hyd_lowT_C,
+
+        :salinity_1box,
+        :pressure_bar_1box,
+        :K_1,
+        :K_2,
+        :K_B,
+        :K_W,
+        :Ksp_arag,
+        :K_sp,
+        :K_0_CO2,
+        :K_0_O2,
 
         :transfer_atm_CO2,
         :transfer_ocean_CO2,
@@ -229,6 +250,9 @@ const REGISTERED_OUTPUTS = make_registered_variables([
         :V_T,
         :V_co2,
         :V_o2,
+        :Q_runoff,
+        :WA,
+        :V_W,
         :V_npp,
         :ignit,
         :firef,
@@ -307,9 +331,13 @@ const REGISTERED_OUTPUTS = make_registered_variables([
         :hyd_highT_Mg_relative,
         :hyd_highT_Mg,
         :hyd_lowT_Mg_relative,
+        :f_T_hyd_lowT_Mg,
+        :f_T_hyd_lowT_P,
         :hyd_lowT_Mg,
         :carbw_CO2_Mg,
         :dolo_sec,
+        :rw_Mg_relative,
+        :rw_Mg,
 
         :granw_CO2_Ca,
         :basw_CO2_Ca,
@@ -381,6 +409,8 @@ const REGISTERED_OUTPUTS = make_registered_variables([
         :delta_13_mcb,
         :eps_k,
         :eps_eqb,
+        :D_13_DIC_surface,
+        :delta_13_DIC_surface,
 
         :D_mpb_S,
         :delta_34_mpb,
@@ -392,11 +422,12 @@ const REGISTERED_OUTPUTS = make_registered_variables([
         :D_26_hyd_highT,
         :D_26_hyd_lowT,
         :D_26_dolo_sec,
+        :D_26_rw,
         :delta_26_hyd_highT,
         :delta_26_hyd_lowT,
         :delta_26_dolo_sec,
+        :delta_26_rw,
         :delta_26_riv,
-
 
         :delta_44_granw,
         :delta_44_basw,
@@ -446,36 +477,13 @@ function register_variable()
 end
 
 
-# -----------------------------
-# functional forms
-# -----------------------------
+
 function _core_calculations(t::Real, u::AbstractVector{<:Real}, ctx::ModelContext)
 
     p = ctx.pars
     
-    # ---- geological time (Ma) ----
-    time = float(t)
-    time_myr = time * 1e-6
+    ####----------------------------  geological reservoirs   ----------------------------####
 
-    # ---- forcings ----
-    F = _forcings_at(t, ctx)
-
-    DEGASS            = F.DEGASS
-    UPLIFT            = F.UPLIFT
-    W                 = F.W
-    EVO               = F.EVO
-    CPland_relative   = F.CPland_relative
-    P_selective       = F.P_selective
-    PELAGIC           = F.PELAGIC
-    PG                = F.PG
-    GRAN_EXPOSED_AREA = F.GRAN_EXPOSED_AREA
-    BA_EXPOSED_AREA   = F.BA_EXPOSED_AREA
-    CARB_EXPOSED_AREA = F.CARB_EXPOSED_AREA
-    CARB_FLOODED_AREA = F.CARB_FLOODED_AREA
-    COAL              = F.COAL
-    CO2_pulse         = F.CO2_pulse
-
-    # ---- geological reservoir ----
     P                =             float(u[1])                       ####    
     AO2              =             float(u[2])                       ####    
     MO2              =             float(u[3])                       ####    
@@ -511,7 +519,33 @@ function _core_calculations(t::Real, u::AbstractVector{<:Real}, ctx::ModelContex
     delta_87_SSr     =             float(u[33]) / SSr                ####    
     delta_238_U      =             float(u[34]) / U                  ####    
 
-    # ---- all reservoir normalized values ----
+
+    ####----------------------------  time   ----------------------------####
+
+    time = float(t)
+
+    time_myr = time * 1e-6
+
+    ####----------------------------  atmosphere CO2, O2 states   ----------------------------####
+
+    CO2_norm = CO2 / p.CO20   
+
+    CO2atm = CO2 / p.moles1atm
+
+    CO2ppm = CO2atm * 1.0e6
+
+    pCO2PAL = CO2_norm
+
+    AO2_norm    = AO2 / p.AO20     
+
+    pO2PAL = AO2_norm
+
+    AO2atm = AO2 / p.moles1atm
+
+    AO2pct = AO2atm * 100.0
+
+    ####----------------------------  all reservoir normalized values   ----------------------------####
+
     P_norm      =    P / p.P0
     DIC_norm    =    DIC / p.DIC0
     MO2_norm    =    MO2 / p.MO20
@@ -532,127 +566,233 @@ function _core_calculations(t::Real, u::AbstractVector{<:Real}, ctx::ModelContex
     SSr_norm    =    SSr / p.SSr0
     U_norm      =    U / p.U0
 
-    # ---- seawater concentrations ----
+
+    ####----------------------------  seawater composition concentrations   ----------------------------####
 
     #  mol * kg^-1  =  (mol / m^3) / (kg / m^3)
-    Mg_conc_molkgH2O   = (Mg  / p.vol_1box) / p.rho_sw
-    Ca_conc_molkgH2O   = (Ca  / p.vol_1box) / p.rho_sw
-    S_conc_molkgH2O    = (S   / p.vol_1box) / p.rho_sw
-    Na_conc_molkgH2O   = (Na  / p.vol_1box) / p.rho_sw
-    K_conc_molkgH2O    = (K   / p.vol_1box) / p.rho_sw
-    Cl_conc_molkgH2O   = (Cl  / p.vol_1box) / p.rho_sw
-    DIC_conc_molkgH2O  = (DIC / p.vol_1box) / p.rho_sw
+    Mg_conc_molkgH2O        =        (Mg  / p.vol_1box) / p.rho_sw
+    Ca_conc_molkgH2O        =        (Ca  / p.vol_1box) / p.rho_sw
+    S_conc_molkgH2O         =        (S   / p.vol_1box) / p.rho_sw
+    Na_conc_molkgH2O        =        (Na  / p.vol_1box) / p.rho_sw
+    K_conc_molkgH2O         =        (K   / p.vol_1box) / p.rho_sw
+    Cl_conc_molkgH2O        =        (Cl  / p.vol_1box) / p.rho_sw
+    DIC_conc_molkgH2O       =        (DIC / p.vol_1box) / p.rho_sw
 
     #  mmol * kg^-1  =  1000 * (mol * kg^-1)
-    Mg_conc_mmolkgH2O   = 1000.0 * Mg_conc_molkgH2O
-    Ca_conc_mmolkgH2O   = 1000.0 * Ca_conc_molkgH2O
-    S_conc_mmolkgH2O    = 1000.0 * S_conc_molkgH2O
-    Na_conc_mmolkgH2O   = 1000.0 * Na_conc_molkgH2O
-    K_conc_mmolkgH2O    = 1000.0 * K_conc_molkgH2O
-    Cl_conc_mmolkgH2O   = 1000.0 * Cl_conc_molkgH2O
-    DIC_conc_mmolkgH2O  = 1000.0 * DIC_conc_molkgH2O
+    Mg_conc_mmolkgH2O       =        1000.0 * Mg_conc_molkgH2O
+    Ca_conc_mmolkgH2O       =        1000.0 * Ca_conc_molkgH2O
+    S_conc_mmolkgH2O        =        1000.0 * S_conc_molkgH2O
+    Na_conc_mmolkgH2O       =        1000.0 * Na_conc_molkgH2O
+    K_conc_mmolkgH2O        =        1000.0 * K_conc_molkgH2O
+    Cl_conc_mmolkgH2O       =        1000.0 * Cl_conc_molkgH2O
+    DIC_conc_mmolkgH2O      =        1000.0 * DIC_conc_molkgH2O
 
-    # Nutrients:
-    P_conc_umolkgH2O = P_norm * 2.2
-    N_conc_umolkgH2O = N_norm * 30.9
+    # Nutrients concentration 
+    P_conc_umolkgH2O        =        P_norm * 2.2
+    N_conc_umolkgH2O        =        N_norm * 30.9
+    P_conc_mmolkgH2O        =        1000.0 * ((P / p.vol_1box) / p.rho_sw)
+    N_conc_mmolkgH2O        =        1000.0 * ((N / p.vol_1box) / p.rho_sw)
 
-    P_conc_mmolkgH2O = 1000.0 * ((P / p.vol_1box) / p.rho_sw)
-    N_conc_mmolkgH2O = 1000.0 * ((N / p.vol_1box) / p.rho_sw)
+    #  mol * m^-3  =  (mol / m^3)         
+    Mg_conc_molm3           =        (Mg / p.vol_1box) 
+    Ca_conc_molm3           =        (Ca / p.vol_1box) 
+    S_conc_molm3            =        (S / p.vol_1box)  
+    Na_conc_molm3           =        (Na / p.vol_1box) 
+    K_conc_molm3            =        (K / p.vol_1box)  
+    Cl_conc_molm3           =        (Cl / p.vol_1box) 
+    DIC_conc_molm3          =        (DIC / p.vol_1box)
+    B_conc_molm3            =        0.427
 
-    #  mol * m^-3       =  (mol / m^3)         
-    Mg_conc_molm3       =  (Mg / p.vol_1box) 
-    Ca_conc_molm3       =  (Ca / p.vol_1box) 
-    S_conc_molm3        =  (S / p.vol_1box)  
-    Na_conc_molm3       =  (Na / p.vol_1box) 
-    K_conc_molm3        =  (K / p.vol_1box)  
-    Cl_conc_molm3       =  (Cl / p.vol_1box) 
-    DIC_conc_molm3      =  (DIC / p.vol_1box)
+    # [Mg/Ca]sw 
+    MgCa_ratio              =        Mg_conc_mmolkgH2O / Ca_conc_mmolkgH2O
 
-    B_conc_molm3        =  0.427
+    ####----------------------------  evolutionary forcings   ----------------------------####
 
-    #    /
-    MgCa_ratio          = Mg_conc_mmolkgH2O / Ca_conc_mmolkgH2O
+    F = _forcings_at(t, ctx)
 
+    DEGASS                =        F.DEGASS
+    UPLIFT                =        F.UPLIFT
+    W                     =        F.W
+    EVO                   =        F.EVO
+    CPland_relative       =        F.CPland_relative
+    P_selective           =        F.P_selective
+    PELAGIC               =        F.PELAGIC
+    RUNOFF                =        F.RUNOFF
+    PG                    =        F.PG
+    COAL                  =        F.COAL
+    GRAN_EXPOSED_AREA     =        F.GRAN_EXPOSED_AREA
+    BA_EXPOSED_AREA       =        F.BA_EXPOSED_AREA
+    CARB_EXPOSED_AREA     =        F.CARB_EXPOSED_AREA
+    CARB_FLOODED_AREA     =        F.CARB_FLOODED_AREA
+    ORG_EXPOSED_AREA      =        1.0
+    CO2_pulse             =        F.CO2_pulse
 
-    # ---- pCO2, pO2 ----
-    CO2_norm = CO2 / p.CO20        
-    CO2atm = CO2 / p.moles1atm
-    pCO2PAL = CO2_norm
-    
-    AO2_norm    = AO2 / p.AO20        
-    pO2PAL = AO2_norm
-    AO2atm = AO2 / p.moles1atm
+    ####----------------------------  global mean surface temperature (GMST)   ----------------------------####
 
-    # ---- Temperature  ----
-    k_c      =    p.k_c
-    k_l      =    p.k_l
-    GMST_K   =    273.15 + 15.0 + k_c * (log(CO2_norm)) + k_l * (time_myr / 570.0)   
-    GMST_C   =    GMST_K - 273.15
+    k_c = p.k_c
 
-    # ---- Vegetation / NPP ----
+    k_l = p.k_l
+
+    GMST_K = 273.15 + 15.0 + k_c * (log(CO2_norm)) + k_l * (time_myr / 570.0)    
+
+    GMST_C = GMST_K - 273.15
+
+    ####----------------------------  ocean temperatures   ----------------------------####
+
+    SST_C = GMST_C
+    SST_K = SST_C + 273.150
+
+    DST_C = 1.500 + (GMST_C - 15.000) / 0.640
+    DST_K = DST_C + 273.150
+
+    T_hyd_lowT_0_C = 24.000
+
+    T_hyd_lowT_C = T_hyd_lowT_0_C + (DST_C - 1.500)
+    T_hyd_lowT_K = T_hyd_lowT_C + 273.150
+
+    ####----------------------------  dynamic ocean equilibrium constants   ----------------------------####
+
+    salinity_1box = p.salinity_1box
+    pressure_bar_1box = p.pressure_bar_1box
+
+    K_1 = 10.0^(-(3633.86 / SST_K - 612.172e-1 +
+                    967.77e-2 * log(SST_K) - 11.555e-3 * salinity_1box +
+                    1.152e-4 * salinity_1box^2)) *
+        exp((25.50 - 1.271e-1 * SST_C +
+             0.5 * (-3.08 + 0.877e-1 * SST_C) * 1e-3 * pressure_bar_1box) *
+            pressure_bar_1box / (831.451e-1 * SST_K))
+
+    K_2 = 10.0^(-(471.78 / SST_K + 259.29e-1 -
+                    316.967e-2 * log(SST_K) - 1.781e-2 * salinity_1box +
+                    1.122e-4 * salinity_1box^2)) *
+        exp((15.82 + 0.219e-1 * SST_C +
+             0.5 * (1.13 - 1.475e-1 * SST_C) * 1e-3 * pressure_bar_1box) *
+            pressure_bar_1box / (831.451e-1 * SST_K))
+
+    K_B = exp((-8966.90 - 2890.53 * sqrt(salinity_1box) - 77.942 * salinity_1box +
+                    1.728 * salinity_1box^1.5 - 0.996e-1 * salinity_1box^2) / SST_K +
+                   1480.248e-1 + 137.1942 * sqrt(salinity_1box) +
+                   1.62142 * salinity_1box +
+                   (-244.344e-1 - 25.085 * sqrt(salinity_1box) - 2.474e-1 * salinity_1box) * log(SST_K) +
+                   53.105e-3 * sqrt(salinity_1box) * SST_K) *
+        exp((29.48 - 1.622e-1 * SST_C + 2.608e-3 * SST_C^2 -
+             0.5 * 2.84e-3 * pressure_bar_1box) *
+            pressure_bar_1box / (831.451e-1 * SST_K))
+
+    K_W = exp(148.9652 - 13847.26 / SST_K -
+                   236.521e-1 * log(SST_K) +
+                   (-5.977 + 118.67 / SST_K + 10.495e-1 * log(SST_K)) * sqrt(salinity_1box) -
+                   1.615e-2 * salinity_1box) *
+        exp((20.02 - 1.119e-1 * SST_C + 1.409e-3 * SST_C^2 +
+             0.5 * (-5.13 + 0.794e-1 * SST_C) * 1e-3 * pressure_bar_1box) *
+            pressure_bar_1box / (831.451e-1 * SST_K))
+
+    Ksp_arag = 10.0^(-171.945 - 77.993e-3 * SST_K + 2903.293 / SST_K +
+                            71.595 * log10(SST_K) +
+                            (-68.393e-3 + 17.276e-4 * SST_K + 88.135 / SST_K) * sqrt(salinity_1box) -
+                            10.018e-2 * salinity_1box + 59.415e-4 * salinity_1box^1.5) *
+        exp((45.96 - 5.304e-1 * SST_C +
+             0.5 * (-11.76 + 3.692e-1 * SST_C) * 1e-3 * pressure_bar_1box) *
+            pressure_bar_1box / (831.451e-1 * SST_K))
+
+    K_sp = Ksp_arag
+
+    K_0_CO2 = p.rho_sw *
+        exp(-602.409e-1 + 9345.17 / SST_K + 233.585e-1 * log(SST_K / 100.0) +
+            salinity_1box * (23.517e-3 - 23.656e-3 * (SST_K / 100.0) +
+                   47.036e-4 * (SST_K / 100.0)^2))
+
+    K_0_O2 = exp(-583.877e-1 + 858.079e-1 * (100.0 / SST_K) +
+                       238.439e-1 * log(SST_K / 100.0) +
+                       salinity_1box * (-34.892e-3 + 15.568e-3 * (SST_K / 100.0) -
+                              19.387e-4 * (SST_K / 100.0)^2)) / 223.859e-4
+
+    ####----------------------------  land vegetation feedbacks   ----------------------------####
+
     V_T = 1.0 - (((GMST_K - 273.15 - 25.0) / 25.0) ^ 2)
 
-    P_atm    =   CO2atm * 1e6
-    P_half   =   183.6
-    P_min    =   10.0
-    V_co2    =   (P_atm - P_min) / (P_half + P_atm - P_min)
+    P_atm = CO2atm * 1e6
 
-    V_o2     =   max(1.5 - 0.5 * (AO2 / p.AO20), 0.0)
-    V_npp    =   2.0 * EVO * V_T * V_o2 * V_co2
+    P_half = 183.6
 
-    # Fire feedback 
+    P_min = 10.0
+
+    V_co2 = (P_atm - P_min) / (P_half + P_atm - P_min)
+
+    V_o2 = max(1.5 - 0.5 * (AO2 / p.AO20), 0.0)
+
+    Q_runoff = RUNOFF * p.Q_runoff_0
+
+    WA = 1.0 / (1.0 + exp(-0.005 * (Q_runoff - 450.0)))
+
+    V_W = WA / p.WA_0
+
+    V_npp = 2.0 * EVO * V_T * V_o2 * V_co2 * V_W
+
     ignit = min(max(48.0 * AO2atm - 9.08, 0.0), 5.0)
 
-    firef = p.kfire / (p.kfire - 1.0 + ignit)
+    firef = (p.kfire) / (p.kfire - 1.0 + ignit)
 
     VEG = V_npp * firef
 
-    # ---- Temperature dependencies ----
+    V = VEG
+
+    pCO2PAL_pos = max(pCO2PAL, 0.0)
+
+    f_biota = (1.0 - min(V * W, 1.0)) * p.plantenhance * sqrt(pCO2PAL_pos) + (V * W)
+
+    ####----------------------------  weatherability states   ----------------------------####
+
     f_T_gran = exp(0.0724 * (GMST_K - 273.15 - 15.0))    
-    f_T_bas = exp(0.0608 * (GMST_K - 273.15 - 15.0))    
+
+    f_T_bas = exp(0.0608 * (GMST_K - 273.15 - 15.0))     
 
     f_T_runoff = ( max(1 + 0.038*(GMST_K - 273.15 - 15.0), 0)^0.65 )
+
     g_T_runoff = max(1 + 0.087*(GMST_K - 288.15),0)
 
     gypw_T_runoff = ( max(1 + 0.0606*(GMST_K - 273.15 - 15.0), 0)^1.0 )    
+
     NaClw_T_runoff = ( max(1 + 0.0232*(GMST_K - 273.15 - 15.0), 0)^1.0 )    
+
     KClw_T_runoff = ( max(1 + 0.0123*(GMST_K - 273.15 - 15.0), 0)^1.0 )    
 
-    # ---- Biota factor (COPSE reloaded) ----
-
-    V = VEG
-
-    pCO2PAL_limit = max(pCO2PAL, 0.0)
-
-    f_biota = (1.0 - min(V * W, 1.0)) * p.plantenhance * sqrt(pCO2PAL_limit) + (V * W)
-
-    # ---- Weathering thermodynamic rate ----
-
     f_gran = f_T_gran * f_T_runoff * f_biota
+
     f_bas = f_T_bas * f_T_runoff * f_biota
+
     f_carb = g_T_runoff * f_biota
 
-    # ---- land weathering fluxes ----
+    ####----------------------------  land weathering fluxes   ----------------------------####
+
     granw_CO2_relative = UPLIFT * PG * GRAN_EXPOSED_AREA * f_gran
+
     basw_CO2_relative = PG * BA_EXPOSED_AREA * f_bas
 
     granw_CO2 = granw_CO2_relative * p.k_granw_CO2
+
     basw_CO2 = basw_CO2_relative * p.k_basw_CO2
 
     silw_CO2 = granw_CO2 + basw_CO2
+
     silw_CO2_relative = silw_CO2 / (p.k_granw_CO2 + p.k_basw_CO2)
 
     carbw_CO2_relative = CARB_EXPOSED_AREA * UPLIFT * PG * f_carb
+
     carbw_CO2 = carbw_CO2_relative * p.k_carbw_CO2
 
-    AO2_limit = max(AO2 / p.AO20, 0.0)
-    oxidw_relative = UPLIFT * (ORG / p.ORG0) * (AO2_limit ^ p.a)
+    AO2_rel_pos = max(AO2 / p.AO20, 0.0)
+
+    oxidw_relative = UPLIFT * ORG_EXPOSED_AREA * (ORG / p.ORG0) * (AO2_rel_pos ^ p.a)
+
     oxidw = oxidw_relative * p.k_oxidw
 
     pyrw_relative = UPLIFT * (PYR / p.PYR0)
+
     gypw_relative = UPLIFT * PG * (GYP / p.GYP0) * f_biota * gypw_T_runoff
 
     pyrw = p.k_pyrw * pyrw_relative
+    
     gypw = p.k_gypw * gypw_relative
 
     phosw = P_selective * p.k_phosw * (
@@ -663,83 +803,107 @@ function _core_calculations(t::Real, u::AbstractVector{<:Real}, ctx::ModelContex
 
     phosw_relative = phosw / p.k_phosw
 
-    # ---- Land vs sea P ----
+    ####----------------------------  land phosphorous processes   ----------------------------####
+
     k_aq = p.k_aq
+
     pland = p.k_landfrac * VEG * phosw * (k_aq + (1.0 - k_aq) * COAL)
+
     pland0 = p.k_landfrac * p.k_phosw
+
     psea = phosw - pland
 
-    # ---- Degassing ----
+    ####----------------------------  rock degassing processes   ----------------------------####
+
     ocdeg = p.k_ocdeg * DEGASS * (ORG / p.ORG0)
+
     ccdeg = p.k_ccdeg * DEGASS * (CARB / p.CARB0) * PELAGIC
 
     pyrdeg_relative = (PYR / p.PYR0) * DEGASS
+
     gypdeg_relative = (GYP / p.GYP0) * DEGASS
+
     pyrdeg = p.k_pyrdeg * pyrdeg_relative
+
     gypdeg = p.k_gypdeg * gypdeg_relative
 
-    # ---- Nutrient concentrations and new production ----
+    ####----------------------------  marine new productivity   ----------------------------####
+
     newp = 117.0 * min(N_conc_umolkgH2O / 16.0, P_conc_umolkgH2O)
+
     newp_relative = newp / p.newp0
 
-    # ---- Ocean anoxic fraction ----
-    k_anox = 12.0      
-    k_u = 0.50    
-    ANOX = 1.0 / (1.0 + exp(-k_anox * (k_u * newp_relative - (MO2_norm))))
+    ####----------------------------  oceanfloor anoxic fraction   ----------------------------####
 
-    # ---- Oxic fraction relative to initial oxic fraction (k_oxfrac) ----
+    k_anox = p.k_anox_0      
+
+    k_u = p.k_u_0    
+
+    ANOX = 1.0 / (1.0 + exp(-k_anox * (k_u * newp_relative - MO2_norm)))
+
     OX_relative = (1.0 - ANOX) / p.k_oxfrac
 
+    ####----------------------------  land and ocean organic burial   ----------------------------####
 
-    # ---- Carbon burial ----
     mob_C_relative = (newp_relative ^ p.b) 
+
     lob_C_relative = (pland / pland0) * CPland_relative
 
     mob_C = p.k_mob_C * mob_C_relative
+
     lob_C = p.k_lob_C * lob_C_relative
 
-    # ---- Sulfur burial ----
+    ####----------------------------  marine pyrite, gypsum burial   ----------------------------####
+ 
     mpb_S_relative = (S / p.S0) * (p.MO20 / MO2) * mob_C_relative
 
     mgb_relative = (S / p.S0) * (Ca / p.Ca0)
 
     mpb_S = p.k_mpb_S * mpb_S_relative
+
     mgb = p.k_mgb * mgb_relative
 
     CSsea = mob_C / mpb_S
 
-    # ---- P burial ----
-    CNsea = 37.5
+    ####----------------------------  marine phosphorous system   ----------------------------####
+
+    CNsea = p.CNsea_0
+
     mob_N = mob_C / CNsea
 
-    CPsea_oxic = 250.0
-    CPsea_anoxic = 4000.0
+    CPsea_oxic = p.CPsea_oxic_0
+
+    CPsea_anoxic = p.CPsea_anoxic_0
+    
     CPsea = (CPsea_oxic * CPsea_anoxic) / ((1.0 - ANOX) * CPsea_anoxic + ANOX * CPsea_oxic)
 
-    # Organic P burial (mopb)
     mob_P = mob_C / CPsea
 
-    # Carbonate-associated P burial 
     capb_relative = (newp_relative ^ p.b) * (0.5 + 0.5 * OX_relative)
+
     capb = p.k_capb * capb_relative
 
-    # Fe-sorbed P burial (pdep)
     fepb_relative = OX_relative * P_norm
+
     fepb = p.k_fepb * fepb_relative
 
 
-    # ---- Nitrogen cycle ----
+    ####----------------------------  marine nitrogen system   ----------------------------####
+
     nfix = 0.0
+
     if (N / 16.0) < P
+
         nfix = p.k_nfix * (((P - (N / 16.0)) / (p.P0 - (p.N0 / 16.0))) ^ 2)
+
     end
+
     denit = p.k_denit * (1.0 + (ANOX / (1.0 - p.k_oxfrac))) * N_norm
 
-    #$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$#
-    # ---- Ca, Mg, Na, K cycles ----
-    #$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$#
 
-    # ---- land weathering ----
+    ####----------------------------  land weathering - Ca, Mg, Na, K   ----------------------------####
+
+
     granw_CO2_Mg = granw_CO2 * p.molf_Mg_GRAN
     granw_CO2_Ca = granw_CO2 * p.molf_Ca_GRAN
     granw_CO2_Na = granw_CO2 * p.molf_Na_GRAN * 2.0
@@ -759,12 +923,14 @@ function _core_calculations(t::Real, u::AbstractVector{<:Real}, ctx::ModelContex
     carbw_CO2_Ca = carbw_CO2 * p.molf_Ca_CARB
 
     NaClw_relative = UPLIFT * PG * (NaCl / p.NaCl0) * f_biota * NaClw_T_runoff
+
     KClw_relative = UPLIFT * PG * (KCl / p.KCl0) * f_biota * KClw_T_runoff
 
     NaClw = p.k_NaClw * NaClw_relative
+
     KClw  = p.k_KClw  * KClw_relative
 
-    # ---- NaCl, KCl burial ----
+    ####----------------------------  marine NaCl, KCl burial   ----------------------------####
 
     NaClb_relative = (Na / p.Na0) * (Cl / p.Cl0)
     KClb_relative = (K / p.K0) * (Cl / p.Cl0)
@@ -772,13 +938,13 @@ function _core_calculations(t::Real, u::AbstractVector{<:Real}, ctx::ModelContex
     NaClb = p.k_NaClb * NaClb_relative
     KClb  = p.k_KClb  * KClb_relative
 
-    # ---- secendary dolomitization ----
+    ####----------------------------  secendary dolomitization   ----------------------------####
 
     dolo_sec_relative = (Mg / p.Mg0) * (CARB_FLOODED_AREA^2.0)
 
     dolo_sec = p.k_dolo_sec * dolo_sec_relative
 
-    # ---- high-temperature hydrothermal ----
+    ####----------------------------  high-temperature hydrothermal   ----------------------------####
 
     hyd_highT_Mg_relative = DEGASS * (Mg / p.Mg0)
 
@@ -788,30 +954,34 @@ function _core_calculations(t::Real, u::AbstractVector{<:Real}, ctx::ModelContex
 
     hyd_highT_Na_relative = DEGASS * (Na / p.Na0)
 
+
     hyd_highT_Na = p.k_hyd_highT_Na * hyd_highT_Na_relative
 
     hyd_highT_K_relative = DEGASS * (K / p.K0)
+
     hyd_highT_K = p.k_hyd_highT_K * hyd_highT_K_relative
 
-    # ---- low-temperature hydrothermal ----
+    hyd_highT_P = p.k_hyd_highT_P * P_norm * DEGASS
 
-    hyd_lowT_Mg_relative = ((9.0 + GMST_K - 273.15) / (9.0 + 288.15 - 273.15)) * (Mg / p.Mg0)
+    ####----------------------------  low-temperature hydrothermal   ----------------------------####
+
+    f_T_hyd_lowT_Mg = max(0.0, 1.0 + (p.k_T_hyd_lowT_Mg * (DST_C - 1.500)) * 1.0)
+
+    f_T_hyd_lowT_P = max(0.0, 1.0 + (p.k_T_hyd_lowT_P * (DST_C - 1.500)) * 1.0)
+
+    hyd_lowT_Mg_relative = f_T_hyd_lowT_Mg * (Mg / p.Mg0)
 
     hyd_lowT_Mg = p.k_hyd_lowT_Mg * hyd_lowT_Mg_relative
 
     hyd_lowT_Ca = hyd_lowT_Mg
 
-    # ---- Phosphorus hydrothermal removal  ----
+    hyd_lowT_P = p.k_hyd_lowT_P * P_norm * f_T_hyd_lowT_P
 
-    hyd_highT_P = p.k_hyd_highT_P * P_norm * DEGASS
+    ####----------------------------  seafloor weathering   ----------------------------####
 
-    hyd_lowT_P = p.k_hyd_lowT_P * P_norm * ((9.0 + GMST_K - 273.15) / (9.0 + 288.15 - 273.15)) 
+    sfwSimple_relative = exp(p.k_sfw_tempdynamic * (DST_C - 1.500)) * DEGASS
 
-    # ---- seafloor weathering  ----
-
-    sfwSimple_relative = exp(0.0608*(GMST_K - 288.15)) * DEGASS
-
-    sfwMg_relative = exp(0.0608*(GMST_K - 288.15)) * DEGASS
+    sfwMg_relative = exp(p.k_sfw_tempdynamic * (DST_C - 1.500)) * DEGASS
 
     sfwSimple = p.k_sfwSimple * sfwSimple_relative
 
@@ -819,15 +989,21 @@ function _core_calculations(t::Real, u::AbstractVector{<:Real}, ctx::ModelContex
 
     sfwTotal_C = sfwSimple + sfwMg
 
-    # ---- Na, K reverse weathering ----
+    ####----------------------------  reverse weathering - Mg, Na, K   ----------------------------####
+
+    rw_Mg_relative = Mg_norm
 
     rw_Na_relative = Na_norm
+
     rw_K_relative = K_norm
 
+    rw_Mg = p.k_rw_Mg * rw_Mg_relative
+
     rw_Na = p.k_rw_Na * rw_Na_relative
+
     rw_K  = p.k_rw_K  * rw_K_relative
 
-    # ---- Na cation exchange ----
+    ####----------------------------  cation exchange - Na   ----------------------------####
 
     Exb_Na_relative = 1.0
 
@@ -836,52 +1012,54 @@ function _core_calculations(t::Real, u::AbstractVector{<:Real}, ctx::ModelContex
     Exd_Na_relative = Na_norm
 
     Exb_Na = p.k_Exb_Na * Exb_Na_relative
+
     Exr_Na = p.k_Exr_Na * Exr_Na_relative
+
     Exd_Na = p.k_Exd_Na * Exd_Na_relative
     
-    # ---- ocean chemistry ----
+    ####----------------------------  ocean chemistry   ----------------------------####
 
     #     mol * m^-3
-    TAlk_major_molm3  =  (2.0 * Mg_conc_molm3) + (2.0 * Ca_conc_molm3) - (2.0 * S_conc_molm3) + (1.0 * Na_conc_molm3) + (1.0 * K_conc_molm3) - (1.0 * Cl_conc_molm3)
+    TAlk_major_molm3       =     (2.0 * Mg_conc_molm3) + (2.0 * Ca_conc_molm3) - (2.0 * S_conc_molm3) + (1.0 * Na_conc_molm3) + (1.0 * K_conc_molm3) - (1.0 * Cl_conc_molm3)
 
     #     mmol * kg^-1 H2O = (mol * m^-3) / (kg * m^-3) * 1000
-    TAlk_conc_mmolkgH2O = 1000.0 * (TAlk_major_molm3 / p.rho_sw)
+    TAlk_conc_mmolkgH2O    =     1000.0 * (TAlk_major_molm3 / p.rho_sw)
 
     #     mol * kg^-1 =  mol * m^-3   / (kg * m^-3)
-    B_conc_molkgH2O  =  B_conc_molm3 / p.rho_sw
-    B_conc_mmolkgH2O = 1000.0 * B_conc_molkgH2O
+    B_conc_molkgH2O        =     B_conc_molm3 / p.rho_sw
+    B_conc_mmolkgH2O       =     1000.0 * B_conc_molkgH2O
 
     # [H+] is defined via pH with mol/L; convert to mol/kg using 1000 L/m^3 and seawater density (kg/m^3)
-    H_conc_molkgH2O   = 1000.0 * (10.0^(-pH) / p.rho_sw)
-    H_conc_mmolkgH2O  = 1000.0 * H_conc_molkgH2O
+    H_conc_molkgH2O        =     1000.0 * (10.0^(-pH) / p.rho_sw)
+    H_conc_mmolkgH2O       =     1000.0 * H_conc_molkgH2O
 
     # Carbonate speciation in mol/kg
-    CO2aq_conc_molkgH2O  = DIC_conc_molkgH2O / (1 + p.K_1 / H_conc_molkgH2O + (p.K_1 * p.K_2) / (H_conc_molkgH2O^2))
-    HCO3_conc_molkgH2O   = DIC_conc_molkgH2O / (1 + H_conc_molkgH2O / p.K_1 + p.K_2 / H_conc_molkgH2O)
-    CO3_conc_molkgH2O    = DIC_conc_molkgH2O / (1 + H_conc_molkgH2O / p.K_2 + (H_conc_molkgH2O^2) / (p.K_1 * p.K_2))
+    CO2aq_conc_molkgH2O    =     DIC_conc_molkgH2O / (1 + K_1 / H_conc_molkgH2O + (K_1 * K_2) / (H_conc_molkgH2O^2))
+    HCO3_conc_molkgH2O     =     DIC_conc_molkgH2O / (1 + H_conc_molkgH2O / K_1 + K_2 / H_conc_molkgH2O)
+    CO3_conc_molkgH2O      =     DIC_conc_molkgH2O / (1 + H_conc_molkgH2O / K_2 + (H_conc_molkgH2O^2) / (K_1 * K_2))
 
-    BOH4_conc_molkgH2O   = B_conc_molkgH2O / (1 + H_conc_molkgH2O / p.K_B)
-    BOH3_conc_molkgH2O   = B_conc_molkgH2O - BOH4_conc_molkgH2O
+    BOH4_conc_molkgH2O     =     B_conc_molkgH2O / (1 + H_conc_molkgH2O / K_B)
+    BOH3_conc_molkgH2O     =     B_conc_molkgH2O - BOH4_conc_molkgH2O
 
-    OH_conc_molkgH2O     = p.K_W / H_conc_molkgH2O
+    OH_conc_molkgH2O       =     K_W / H_conc_molkgH2O
 
     # Minor alkalinity (mol/kg), then convert to mol/m^3 for the DAE constraint
-    TAlk_minor_molkgH2O  = HCO3_conc_molkgH2O + (2.0 * CO3_conc_molkgH2O) + BOH4_conc_molkgH2O + OH_conc_molkgH2O - H_conc_molkgH2O
-    TAlk_minor_molm3     = TAlk_minor_molkgH2O * p.rho_sw
+    TAlk_minor_molkgH2O    =     HCO3_conc_molkgH2O + (2.0 * CO3_conc_molkgH2O) + BOH4_conc_molkgH2O + OH_conc_molkgH2O - H_conc_molkgH2O
+    TAlk_minor_molm3       =     TAlk_minor_molkgH2O * p.rho_sw
 
-    TAlk_constraint      = TAlk_major_molm3 - TAlk_minor_molm3
+    TAlk_constraint        =     TAlk_major_molm3 - TAlk_minor_molm3
 
     # Output concentrations (mmol/kg)
-    CO2aq_conc_mmolkgH2O = 1000.0 * CO2aq_conc_molkgH2O
-    HCO3_conc_mmolkgH2O  = 1000.0 * HCO3_conc_molkgH2O
-    CO3_conc_mmolkgH2O   = 1000.0 * CO3_conc_molkgH2O
-    BOH4_conc_mmolkgH2O  = 1000.0 * BOH4_conc_molkgH2O
-    BOH3_conc_mmolkgH2O  = 1000.0 * BOH3_conc_molkgH2O
-    OH_conc_mmolkgH2O    = 1000.0 * OH_conc_molkgH2O
+    CO2aq_conc_mmolkgH2O   =     1000.0 * CO2aq_conc_molkgH2O
+    HCO3_conc_mmolkgH2O    =     1000.0 * HCO3_conc_molkgH2O
+    CO3_conc_mmolkgH2O     =     1000.0 * CO3_conc_molkgH2O
+    BOH4_conc_mmolkgH2O    =     1000.0 * BOH4_conc_molkgH2O
+    BOH3_conc_mmolkgH2O    =     1000.0 * BOH3_conc_molkgH2O
+    OH_conc_mmolkgH2O      =     1000.0 * OH_conc_molkgH2O
 
-    # ---- carbonate chemistry ----
+    ####----------------------------  ocean carbonate saturation   ----------------------------####
 
-    Omega = Ca_conc_molkgH2O * CO3_conc_molkgH2O / p.K_sp
+    Omega = Ca_conc_molkgH2O * CO3_conc_molkgH2O / K_sp
 
     if Omega >= 1.0
 
@@ -897,26 +1075,29 @@ function _core_calculations(t::Real, u::AbstractVector{<:Real}, ctx::ModelContex
 
     end
 
-    # ---- air sea exchange (CO2, O2) ----
+    ####----------------------------  [TAlk]sw/[DIC]sw (/)   ----------------------------####
+
+    TAlkDIC_ratio  = TAlk_conc_mmolkgH2O / DIC_conc_mmolkgH2O
+
+    ####----------------------------  air sea exchange - CO2, O2   ----------------------------####
 
     #  mol * m^-3   =  (mol * m^-3 * atm^-1) * atm 
-    CO2aq_conc_eqb  =  p.K_0_CO2 * CO2atm
+    CO2aq_conc_eqb  =  K_0_CO2 * CO2atm
 
     #        mol      =    (mol * m^-3) * (m * yr^-1) * (m^2)             
     transfer_atm_CO2  =  CO2aq_conc_eqb * p.vpiston * p.area_1box
 
     #        mol        =           (mol * m^-3) * (m * yr^-1) * (m^2)
-    # CO2aq_conc_molkgH2O 是 mol/kg，需要乘以海水密度 rho_sw 转为 mol/m^3。
     transfer_ocean_CO2  =  (CO2aq_conc_molkgH2O * p.rho_sw) * p.vpiston * p.area_1box
 
     #  mol * m^-3  =  (mol * m^-3 * atm^-1) * atm 
-    O2aq_conc_eqb  =  p.K_0_O2 * AO2atm
+    O2aq_conc_eqb  =  K_0_O2 * AO2atm
 
     #  mol * m^-3    =  (mol * m^-3 * atm^-1) * atm 
     O2aq_conc_molm3  =  MO2 / p.vol_1box
 
     #        mol      =    (mol * m^-3) * (m * yr^-1) * (m^2)             
-    transfer_atm_O2  =  O2aq_conc_eqb * p.vpiston * p.area_1box
+    transfer_atm_O2   =   O2aq_conc_eqb * p.vpiston * p.area_1box
 
     #        mol       =     (mol * m^-3) * (m * yr^-1) * (m^2)             
     transfer_ocean_O2  =  O2aq_conc_molm3 * p.vpiston * p.area_1box
@@ -925,9 +1106,9 @@ function _core_calculations(t::Real, u::AbstractVector{<:Real}, ctx::ModelContex
     f_airsea_CO2       =  transfer_atm_CO2 - transfer_ocean_CO2
 
     #        mol       =      mol
-    f_airsea_O2       =  transfer_atm_O2 - transfer_ocean_O2
+    f_airsea_O2        =  transfer_atm_O2 - transfer_ocean_O2
 
-    # ---- Sr cycle ----
+    ####----------------------------  Sr cycle   ----------------------------####
 
     granw_CO2_Sr  =  p.k_Sr_granw_CO2 * granw_CO2_relative
 
@@ -941,11 +1122,11 @@ function _core_calculations(t::Real, u::AbstractVector{<:Real}, ctx::ModelContex
 
     hyd_highT_Sr  =  p.k_Sr_hyd_highT * hyd_highT_Sr_relative 
 
-    hyd_lowT_Sr_relative = exp(0.125 * (GMST_C-15.0))
+    hyd_lowT_Sr_relative = exp(0.125 * (DST_C - 1.500))
 
     hyd_lowT_Sr   =  p.k_Sr_hyd_lowT * hyd_lowT_Sr_relative
 
-    metam_Sr      =  p.k_Sr_metam * (SSr / p.SSr0)
+    metam_Sr      =  p.k_Sr_metam * (SSr / p.SSr0) * DEGASS
 
     mcb_Sr        =  p.mcb_Sr * (mcb_total / p.mcb_total0) * (OSr / p.OSr0)
 
@@ -955,7 +1136,8 @@ function _core_calculations(t::Real, u::AbstractVector{<:Real}, ctx::ModelContex
 
     sfwTotal_Sr   =  sfwSimple_Sr + sfwMg_Sr
 
-    # ---- U cycle ----
+    ####----------------------------  U cycle   ----------------------------####
+
     granw_CO2_U   =  p.k_U_granw_CO2 * granw_CO2_relative
 
     basw_CO2_U    =  p.k_U_basw_CO2 * basw_CO2_relative
@@ -976,10 +1158,14 @@ function _core_calculations(t::Real, u::AbstractVector{<:Real}, ctx::ModelContex
 
     hyd_lowT_U    =  p.k_U_hyd_lowT * hyd_lowT_U_relative
 
-    # inorganic carbon isotope dynamic fractionation (δ13/12C, V-CDB)
+    ####----------------------------  δ13C isotope fractionation (V-CDB)   ----------------------------####
+
+    delta_13_CO2_pulse = p.delta_13_CO2_pulse_initial
+
     D_mccb_DIC = 15.10 - (4232.0 / GMST_K)    
 
     pCO2PAL_min = 1e-3 
+
     D_B_mccb_mocb = 33.0 - 9.0/sqrt(max(pCO2PAL, pCO2PAL_min)) + 5*(pO2PAL-1.0)    
 
     D_P_CO2_locb = 19 + 5 * (pO2PAL-1)    
@@ -995,88 +1181,152 @@ function _core_calculations(t::Real, u::AbstractVector{<:Real}, ctx::ModelContex
     delta_13_mob = delta_13_mcb - D_B_mccb_mocb
 
     eps_k = -0.9    
-    eps_eqb = 10.53 - 0.105 * (GMST_K - 273.15)   
 
-    # sulfur isotope dynamic fractionation (δ34/32S, V-CDT)
+    eps_eqb = 10.53 - 0.105 * (GMST_K - 273.15)    
+
+    D_13_DIC_surface = 1.66
+
+    delta_13_DIC_surface = delta_13_DIC + D_13_DIC_surface
+
+    ####----------------------------  δ34S isotope fractionation (V-CDT)   ----------------------------####
+
     D_mpb_S = 40.0    
+
     delta_34_mpb = delta_34_S - D_mpb_S
 
-    # magnesium isotope dynamic fractionation (δ26/24Mg, DSM-3)
+    ####----------------------------  δ26Mg isotope fractionation (DSM-3)   ----------------------------####
+
     delta_26_granw = p.delta_26_granw_initial
+
     delta_26_basw  = p.delta_26_basw_initial
+
     delta_26_carbw = p.delta_26_carbw_initial
+
     riv_Mg = granw_CO2_Mg + basw_CO2_Mg + carbw_CO2_Mg
+    
     delta_26_riv = ( (delta_26_granw * granw_CO2_Mg) + (delta_26_basw * basw_CO2_Mg) + (delta_26_carbw * carbw_CO2_Mg) ) / (riv_Mg)
+
     delta_26_sfw   = p.delta_26_sfw_initial
-    D_26_hyd_highT = 0.0
+
+    D_26_hyd_highT = 0.0 
+
     delta_26_hyd_highT = delta_26_Mg + D_26_hyd_highT
-    D_26_hyd_lowT = ( (2.71 * 1.0e3) / (GMST_K + 9.0) - 7.81 )  
+
+    D_26_hyd_lowT = ( (2.71 * 1.0e3) / T_hyd_lowT_K - 7.81 )       
+
     delta_26_hyd_lowT = delta_26_Mg + D_26_hyd_lowT
-    D_26_dolo_sec = ( (-0.1554) * (1.0e6) / (GMST_K^2.0) )
+    
+    D_26_dolo_sec = ( ( -0.1554  ) * (1.0e6) / (GMST_K^2.0) )    
+
     delta_26_dolo_sec = delta_26_Mg + D_26_dolo_sec
 
-    # calcium isotope dynamic fractionation (δ44/40Ca, NIST SRM-915a)
+    D_26_rw = p.delta_26_rw_initial
+
+    delta_26_rw = delta_26_Mg + D_26_rw
+
+    ####----------------------------  δ44Ca isotope fractionation (NIST SRM915a)   ----------------------------####
+
     delta_44_granw = p.delta_44_granw_initial
+
     delta_44_basw  = p.delta_44_basw_initial
+
     delta_44_carbw = p.delta_44_carbw_initial
+
     delta_44_gypw = p.delta_44_gypw_initial
-    D_44_mgb = p.D_44_mgb_initial
+
+    D_44_mgb = p.D_44_mgb_initial 
+
     delta_44_mgb = delta_44_Ca + D_44_mgb
-    D_44_dolo_sec = p.D_44_dolo_sec_initial
+
+    D_44_dolo_sec = p.D_44_dolo_sec_initial 
+
     delta_44_dolo_sec = delta_44_Ca + D_44_dolo_sec
+
     delta_44_hyd_highT = p.delta_44_hyd_highT_initial
+
     delta_44_hyd_lowT = p.delta_44_hyd_lowT_initial
-    D_44_sfw = p.D_44_sfw_initial
+
+    D_44_sfw = p.D_44_sfw_initial 
+
     delta_44_sfw = delta_44_Ca + D_44_sfw
 
     f_pelagic_mcb_modern = 0.65
+
     f_pelagic_mcb = f_pelagic_mcb_modern * PELAGIC
+
     pelagic_mcb = mcb_total * f_pelagic_mcb
 
     f_shelf_mcb = 1.0 - f_pelagic_mcb
+
     shelf_mcb = mcb_total * f_shelf_mcb
-
-    shelf_mcb_arag_relative = 1.0 / (1.0 + exp( -p.alpha_arag * (MgCa_ratio - 2.0)^(1.0) ) )
-    shelf_mcb_calc_relative = 1.0 - shelf_mcb_arag_relative
-
-    shelf_mcb_arag = shelf_mcb * shelf_mcb_arag_relative
-    shelf_mcb_calc = shelf_mcb * shelf_mcb_calc_relative
-
-    D_44_pelagic_mcb = p.D_44_pelagic_mcb_initial
-    delta_44_pelagic_mcb = delta_44_Ca + D_44_pelagic_mcb
-
-    D_44_shelf_mcb_arag = p.D_44_shelf_mcb_arag_initial
-    D_44_shelf_mcb_calc = p.D_44_shelf_mcb_calc_initial
-
-    delta_44_shelf_mcb_arag = delta_44_Ca + D_44_shelf_mcb_arag
-    delta_44_shelf_mcb_calc = delta_44_Ca + D_44_shelf_mcb_calc
-
-    # radioactive strontium isotope dynamic fractionation (87Sr/86Sr)
-    tforwards = 4.5e9 + float(t)
-
-    RbSr_gran      =    (p.delta_87_granw_initial - p.delta_87_Sr_0) / (1.0 - exp(-p.lambda * 4.5e9))
-    RbSr_bas       =    (p.delta_87_basw_initial - p.delta_87_Sr_0) / (1.0 - exp(-p.lambda * 4.5e9))
-    RbSr_mantle    =    (p.delta_87_mantle_initial - p.delta_87_Sr_0) / (1.0 - exp(-p.lambda * 4.5e9))
-
-    delta_87_granw          =    p.delta_87_Sr_0 + RbSr_gran * (1.0 - exp(-p.lambda * tforwards))
-    delta_87_basw           =    p.delta_87_Sr_0 + RbSr_bas * (1.0 - exp(-p.lambda * tforwards))
-    delta_87_mantle         =    p.delta_87_Sr_0 + RbSr_mantle * (1.0 - exp(-p.lambda * tforwards))
-    delta_87_SSr_Rb_decay   =    p.RbSr_carbonate * p.lambda * exp(p.lambda * (-float(t)))
-
-    # uranium isotope dynamic fractionation (δ238/235U, )
-    delta_238_granw = p.delta_238_granw_initial
-    delta_238_basw = p.delta_238_basw_initial
-    delta_238_anoxic = delta_238_U + p.D_238_anoxic_initial
-    delta_238_other = delta_238_U + p.D_238_other_initial 
-    delta_238_hyd_highT = delta_238_U + p.D_238_hyd_highT_initial 
-    delta_238_hyd_lowT = delta_238_U + p.D_238_hyd_lowT_initial 
 
     alpha_arag = p.alpha_arag
 
-    delta_13_CO2_pulse = 0.0
+    shelf_mcb_arag_relative = 1.0 / (1.0 + exp( -p.alpha_arag * (MgCa_ratio - 2.0)^(1.0) ) )
 
+    shelf_mcb_calc_relative = 1.0 - shelf_mcb_arag_relative
 
-    # ---- Rate of change (roc) for different reservoirs ----
+    shelf_mcb_arag = shelf_mcb * shelf_mcb_arag_relative
+
+    shelf_mcb_calc = shelf_mcb * shelf_mcb_calc_relative
+
+    D_44_pelagic_mcb = p.D_44_pelagic_mcb_initial
+
+    delta_44_pelagic_mcb = delta_44_Ca + D_44_pelagic_mcb
+
+    D_44_shelf_mcb_arag = p.D_44_shelf_mcb_arag_initial
+
+    D_44_shelf_mcb_calc = p.D_44_shelf_mcb_calc_initial
+
+    f_44_diag = 0.40
+
+    alpha_44_diag = 1.000
+
+    D_44_shelf_mcb_arag =
+        (1.0 - f_44_diag) * D_44_shelf_mcb_arag +
+        f_44_diag * (1.0e3 * log(alpha_44_diag))
+
+    D_44_shelf_mcb_calc =
+        (1.0 - f_44_diag) * D_44_shelf_mcb_calc +
+        f_44_diag * (1.0e3 * log(alpha_44_diag))
+
+    delta_44_shelf_mcb_arag = delta_44_Ca + D_44_shelf_mcb_arag
+
+    delta_44_shelf_mcb_calc = delta_44_Ca + D_44_shelf_mcb_calc
+
+    ####----------------------------  87Sr/86Sr isotope fractionation ()   ----------------------------####
+
+    tforwards = 4.5e9 + float(t)
+
+    RbSr_gran      =    (p.delta_87_granw_initial - p.delta_87_Sr_0) / (1.0 - exp(-p.lambda * 4.5e9))
+
+    RbSr_bas       =    (p.delta_87_basw_initial - p.delta_87_Sr_0) / (1.0 - exp(-p.lambda * 4.5e9))
+
+    RbSr_mantle    =    (p.delta_87_mantle_initial - p.delta_87_Sr_0) / (1.0 - exp(-p.lambda * 4.5e9))
+
+    delta_87_granw          =    p.delta_87_Sr_0 + RbSr_gran * (1.0 - exp(-p.lambda * tforwards))
+
+    delta_87_basw           =    p.delta_87_Sr_0 + RbSr_bas * (1.0 - exp(-p.lambda * tforwards))
+
+    delta_87_mantle         =    p.delta_87_Sr_0 + RbSr_mantle * (1.0 - exp(-p.lambda * tforwards))
+
+    delta_87_SSr_Rb_decay   =    p.RbSr_carbonate * p.lambda * exp(p.lambda * (-float(t)))
+
+    ####----------------------------  δ238U isotope fractionation ()   ----------------------------####
+
+    delta_238_granw = p.delta_238_granw_initial
+
+    delta_238_basw = p.delta_238_basw_initial
+
+    delta_238_anoxic = delta_238_U + p.D_238_anoxic_initial 
+
+    delta_238_other = delta_238_U + p.D_238_other_initial 
+
+    delta_238_hyd_highT = delta_238_U + p.D_238_hyd_highT_initial 
+
+    delta_238_hyd_lowT = delta_238_U + p.D_238_hyd_lowT_initial 
+
+    ####----------------------------  Rate of change (roc) for DAE residual equations (mol yr-1)   ----------------------------####
 
     P_roc = psea - mob_P - capb - fepb - hyd_highT_P - hyd_lowT_P
 
@@ -1090,7 +1340,8 @@ function _core_calculations(t::Real, u::AbstractVector{<:Real}, ctx::ModelContex
 
     CO2_roc = (ccdeg - carbw_CO2 - 2.0 * silw_CO2) +
               (ocdeg + oxidw - lob_C) -
-              f_airsea_CO2 + CO2_pulse
+              f_airsea_CO2 +
+              CO2_pulse
 
     DIC_roc = (2.0 * silw_CO2 + 2.0 * carbw_CO2 - mcb_total - sfwTotal_C - 0.5 * (hyd_highT_Na + hyd_highT_K)) -
               mob_C +
@@ -1110,7 +1361,7 @@ function _core_calculations(t::Real, u::AbstractVector{<:Real}, ctx::ModelContex
 
     N_roc = nfix - denit - mob_N
 
-    Mg_roc = (silw_CO2_Mg + sfwMg - hyd_highT_Mg - hyd_lowT_Mg) +
+    Mg_roc = (silw_CO2_Mg + sfwMg - hyd_highT_Mg - hyd_lowT_Mg - rw_Mg) +
              (carbw_CO2_Mg - dolo_sec)
 
     Ca_roc = silw_CO2_Ca + carbw_CO2_Ca + gypw +
@@ -1142,7 +1393,8 @@ function _core_calculations(t::Real, u::AbstractVector{<:Real}, ctx::ModelContex
     delta_13_CO2_roc = (ccdeg * delta_13_CARB) -
                        ((carbw_CO2 + 2.0 * silw_CO2) * (delta_13_CO2 + D_eqbw_CO2)) +
                        (ocdeg * delta_13_ORG + oxidw * delta_13_ORG - lob_C * delta_13_lob) -
-                       (transfer_atm_CO2 * (delta_13_CO2 + eps_k + eps_eqb) - transfer_ocean_CO2 * (delta_13_DIC + eps_k)) + CO2_pulse * delta_13_CO2_pulse
+                       (transfer_atm_CO2 * (delta_13_CO2 + eps_k + eps_eqb) - transfer_ocean_CO2 * (delta_13_DIC_surface + eps_k)) +
+                       CO2_pulse * delta_13_CO2_pulse
 
     delta_13_DIC_roc =
                        (2.0 * silw_CO2 + carbw_CO2) * (delta_13_CO2 + D_eqbw_CO2) +
@@ -1151,7 +1403,7 @@ function _core_calculations(t::Real, u::AbstractVector{<:Real}, ctx::ModelContex
                        (sfwTotal_C * delta_13_mcb) -
                        (0.5 * (hyd_highT_Na + hyd_highT_K) * delta_13_mcb) -
                        (mob_C * delta_13_mob) +
-                       (transfer_atm_CO2 * (delta_13_CO2 + eps_k + eps_eqb) - transfer_ocean_CO2 * (delta_13_DIC + eps_k))
+                       (transfer_atm_CO2 * (delta_13_CO2 + eps_k + eps_eqb) - transfer_ocean_CO2 * (delta_13_DIC_surface + eps_k))
 
     delta_13_ORG_roc = lob_C * delta_13_lob + mob_C * delta_13_mob -
                        oxidw * delta_13_ORG - ocdeg * delta_13_ORG
@@ -1177,7 +1429,8 @@ function _core_calculations(t::Real, u::AbstractVector{<:Real}, ctx::ModelContex
                       sfwMg * delta_26_sfw - 
                       hyd_highT_Mg * delta_26_hyd_highT - 
                       hyd_lowT_Mg * delta_26_hyd_lowT - 
-                      dolo_sec * delta_26_dolo_sec
+                      dolo_sec * delta_26_dolo_sec -
+                      rw_Mg * delta_26_rw
     
     delta_44_Ca_roc =
                       granw_CO2_Ca * delta_44_granw +
@@ -1212,11 +1465,13 @@ function _core_calculations(t::Real, u::AbstractVector{<:Real}, ctx::ModelContex
 end
 
 
+
 function DAE_algebraic_constraint()
 
     return Int[22]
 
 end
+
 
 
 function TAlkEaSy_DAE!(out, du, u, ctx::ModelContext, t)
@@ -1226,6 +1481,7 @@ function TAlkEaSy_DAE!(out, du, u, ctx::ModelContext, t)
     @inbounds begin
 
         # ---- Reservoir equations ----
+
         out[1]  = du[1]  - c.P_roc
         out[2]  = du[2]  - c.AO2_roc
         out[3]  = du[3]  - c.MO2_roc
@@ -1268,9 +1524,7 @@ function TAlkEaSy_DAE!(out, du, u, ctx::ModelContext, t)
 end
 
 
-# -----------------------------
-# output variables
-# -----------------------------
+
 function output_variables(t::Real, u::AbstractVector{<:Real}, ctx::ModelContext)
 
     c = _core_calculations(t, u, ctx)

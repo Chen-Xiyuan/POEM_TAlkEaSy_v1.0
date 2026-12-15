@@ -1,7 +1,7 @@
 name = "API_TAlkEaSy"
 uuid = "da3d9c65-a4f1-4746-b97a-b85f09e3a03c"
-authors = ["Chen Xiyuan"]
 version = "0.1.4"
+authors = ["Chen Xiyuan"]
 
 [deps]
 CSV = "336ed68f-0bac-5ca0-87d4-7b16caf5d00b"
@@ -13,10 +13,13 @@ Random = "9a3f8284-a2c9-5f02-9a11-845980a1fd5c"
 Statistics = "10745b16-79ce-11e8-11f9-7d13ad32a3b2"
 Sundials = "c3572dad-4567-51f8-b174-8c6c989267f4"
 
+[sources]
+POEMCore = {path = "../POEM_core"}
+
 [compat]
 CSV = "0.10"
 DataFrames = "1"
 Measures = "0.3"
 Plots = "1"
 Sundials = "4"
-julia = "1.9, 1.10, 1.11"
+julia = "1.9, 1.10, 1.11, 1.12, 1.13"

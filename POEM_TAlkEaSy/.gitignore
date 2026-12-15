@@ -1,0 +1,12 @@
+# local output
+results/*
+!results/.gitkeep
+outputs/*
+!outputs/.gitkeep
+
+# Julia
+.julia/
+
+# OS / editor
+.DS_Store
+.vscode/

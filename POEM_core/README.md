@@ -4,9 +4,9 @@ Platform Of Earth-system Models (POEM) core source code.
 
 This repository contains reusable source code only:
 
-- forcing helpers
+- forcing readers
 - variable registration helpers
-- solver helpers
+- solver wrappers
 - model input assembly helpers
 - result-processing helpers
 

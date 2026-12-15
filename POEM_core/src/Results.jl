@@ -14,9 +14,13 @@ export solution_successful, solution_statistics
 
 function diagnostics_dataframe(solution, context, output_function)
 
-    rows = Vector{NamedTuple}(undef, length(solution.t))
+    isempty(solution.t) && return DataFrame()
 
-    for i in eachindex(solution.t)
+    first_row = output_function(solution.t[1], solution.u[1], context)
+    rows = Vector{typeof(first_row)}(undef, length(solution.t))
+    rows[1] = first_row
+
+    for i in 2:length(solution.t)
 
         rows[i] = output_function(solution.t[i], solution.u[i], context)
 
